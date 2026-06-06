@@ -1,5 +1,8 @@
 ﻿const STORAGE_KEY = "golf-log-rounds";
 const DRAFT_KEY = "golf-log-current-round";
+const SUPABASE_URL = "https://jxjvgxezqfiapyuilnmx.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp4anZneGV6cWZpYXB5dWlsbm14Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA3MDUzOTksImV4cCI6MjA5NjI4MTM5OX0.qgy0HMYIf-XLqUi2J5Q-FVF_3ftZUzON0vrQ6jpw9Sw";
+const SUPABASE_ANON_KEY_PLACEHOLDER = "YOUR_SUPABASE_ANON_KEY";
 
 const PAR_OPTIONS = [3, 4, 5];
 const ROUND_TYPES = {
@@ -78,12 +81,22 @@ const TEXT = {
   girSaved: "GIRを更新しました",
   roundRecorded: "ラウンドを記録しました",
   recordSaved: "記録しました",
-  reflectionSaved: "ふり返りを保存しました"
+  reflectionSaved: "ふり返りを保存しました",
+  cloudSaved: "クラウドに保存しました",
+  deviceSaved: "端末に保存しました",
+  loginRequired: "ログインしてください",
+  loginSuccess: "ログインしました",
+  signupSuccess: "確認メールを送信しました。メールを確認してください。",
+  logoutSuccess: "ログアウトしました",
+  authFailed: "認証に失敗しました",
+  cloudLoaded: "クラウドから読み込みました",
+  supabaseNotConfigured: "Supabaseのanon keyを設定してください。"
 };
 
 const state = {
-  rounds: loadRounds().map(normalizeRound),
-  currentRound: loadDraft() ? normalizeRound(loadDraft()) : null,
+  rounds: [],
+  currentRound: null,
+  currentUser: null,
   currentHoleIndex: 0,
   selectedRoundType: "full",
   selectedRoundId: null,
@@ -94,6 +107,8 @@ const state = {
   lastToastAt: 0,
   holeSlideDirection: "next",
   shouldAnimateHoleSlide: false,
+  supabaseClient: null,
+  supabaseReady: false,
   scorecardImageTools: {
     result: { roundId: null, mode: "default", photoDataUrl: "" },
     detail: { roundId: null, mode: "default", photoDataUrl: "" }
@@ -101,6 +116,7 @@ const state = {
 };
 
 const screens = {
+  auth: document.getElementById("authScreen"),
   home: document.getElementById("homeScreen"),
   start: document.getElementById("startScreen"),
   round: document.getElementById("roundScreen"),
@@ -111,6 +127,13 @@ const screens = {
 };
 
 const elements = {
+  authStatus: document.getElementById("authStatus"),
+  authEmail: document.getElementById("authEmail"),
+  authPassword: document.getElementById("authPassword"),
+  authMessage: document.getElementById("authMessage"),
+  loginButton: document.getElementById("loginButton"),
+  signupButton: document.getElementById("signupButton"),
+  logoutButton: document.getElementById("logoutButton"),
   homeShortcut: document.getElementById("homeShortcut"),
   startRoundButton: document.getElementById("startRoundButton"),
   heroTitle: document.getElementById("heroTitle"),
@@ -206,9 +229,13 @@ function normalizeTextValue(value, fallback = "") {
   return value;
 }
 
+function getUserStorageKey(baseKey) {
+  return state.currentUser?.id ? `${baseKey}:${state.currentUser.id}` : baseKey;
+}
+
 function loadRounds() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    return JSON.parse(localStorage.getItem(getUserStorageKey(STORAGE_KEY))) || [];
   } catch (error) {
     return [];
   }
@@ -216,22 +243,311 @@ function loadRounds() {
 
 function loadDraft() {
   try {
-    return JSON.parse(localStorage.getItem(DRAFT_KEY));
+    return JSON.parse(localStorage.getItem(getUserStorageKey(DRAFT_KEY)));
   } catch (error) {
     return null;
   }
 }
 
 function saveRounds() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.rounds));
+  localStorage.setItem(getUserStorageKey(STORAGE_KEY), JSON.stringify(state.rounds));
 }
 
 function saveDraft() {
   if (state.currentRound) {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(state.currentRound));
+    localStorage.setItem(getUserStorageKey(DRAFT_KEY), JSON.stringify(state.currentRound));
   } else {
-    localStorage.removeItem(DRAFT_KEY);
+    localStorage.removeItem(getUserStorageKey(DRAFT_KEY));
   }
+}
+
+function initSupabase() {
+  const hasKey = SUPABASE_ANON_KEY && SUPABASE_ANON_KEY !== SUPABASE_ANON_KEY_PLACEHOLDER;
+  const factory = window.supabase?.createClient;
+  if (!hasKey || typeof factory !== "function") {
+    state.supabaseClient = null;
+    state.supabaseReady = false;
+    return null;
+  }
+
+  try {
+    state.supabaseClient = factory(SUPABASE_URL, SUPABASE_ANON_KEY);
+    state.supabaseReady = true;
+    return state.supabaseClient;
+  } catch (error) {
+    console.error("Supabase init failed", error);
+    state.supabaseClient = null;
+    state.supabaseReady = false;
+    return null;
+  }
+}
+
+function getSupabaseClient() {
+  return state.supabaseClient || initSupabase();
+}
+
+function getReflectionNotes(round) {
+  return JSON.stringify({
+    good: round.reflection?.good || "",
+    caution: round.reflection?.caution || "",
+    practice: round.reflection?.practice || ""
+  });
+}
+
+function parseReflectionNotes(notes) {
+  if (!notes) {
+    return { good: "", caution: "", practice: "" };
+  }
+  try {
+    const parsed = typeof notes === "string" ? JSON.parse(notes) : notes;
+    return {
+      good: normalizeTextValue(parsed.good),
+      caution: normalizeTextValue(parsed.caution),
+      practice: normalizeTextValue(parsed.practice)
+    };
+  } catch (error) {
+    return { good: normalizeTextValue(String(notes)), caution: "", practice: "" };
+  }
+}
+
+function mapRoundToSupabaseRow(round) {
+  const normalized = normalizeRound(round);
+  const stats = calculateRoundStats(normalized);
+  return {
+    user_id: state.currentUser?.id,
+    course_name: normalized.courseName,
+    play_date: normalized.date,
+    weather: normalized.weather,
+    members: normalized.members,
+    round_type: normalized.roundType,
+    total_score: stats.totalScore,
+    total_putts: stats.totalPutts,
+    fairway_keep: stats.fairwayHits,
+    gir: stats.girCount,
+    notes: getReflectionNotes(normalized),
+    scorecard: {
+      hole_count: getRoundHoleCount(normalized),
+      holes: getRoundHoles(normalized),
+      reflection: normalized.reflection,
+      created_at: normalized.createdAt,
+      updated_at: normalized.updatedAt
+    },
+    image_url: null
+  };
+}
+
+function mapSupabaseRowToRound(row) {
+  const scorecard = row.scorecard || {};
+  const holes = Array.isArray(scorecard.holes) ? scorecard.holes : [];
+  const roundType = row.round_type === "half" ? "half" : "full";
+  return normalizeRound({
+    id: row.id,
+    date: row.play_date,
+    courseName: row.course_name,
+    weather: row.weather,
+    members: row.members,
+    roundType,
+    holeCount: scorecard.hole_count || ROUND_TYPES[roundType].holeCount,
+    holes,
+    reflection: scorecard.reflection || parseReflectionNotes(row.notes),
+    createdAt: row.created_at || scorecard.created_at,
+    updatedAt: scorecard.updated_at || row.created_at
+  });
+}
+
+async function saveRoundToCloud(round) {
+  const client = getSupabaseClient();
+  if (!client || !state.currentUser) {
+    return null;
+  }
+
+  try {
+    const row = mapRoundToSupabaseRow(round);
+    const isCloudRound = round.id && !String(round.id).startsWith("round-");
+    const request = isCloudRound
+      ? client.from("rounds").update(row).eq("id", round.id).eq("user_id", state.currentUser.id)
+      : client.from("rounds").insert(row);
+    const { data, error } = await request.select().single();
+    if (error) {
+      throw error;
+    }
+    return data ? mapSupabaseRowToRound(data) : null;
+  } catch (error) {
+    console.error("Supabase save failed", error);
+    return null;
+  }
+}
+
+async function loadRoundsFromCloud() {
+  const client = getSupabaseClient();
+  if (!client || !state.currentUser) {
+    return [];
+  }
+
+  try {
+    const { data, error } = await client
+      .from("rounds")
+      .select("*")
+      .eq("user_id", state.currentUser.id)
+      .order("play_date", { ascending: false })
+      .order("created_at", { ascending: false });
+    if (error) {
+      throw error;
+    }
+    return (data || []).map(mapSupabaseRowToRound).filter(Boolean);
+  } catch (error) {
+    console.error("Supabase load failed", error);
+    return [];
+  }
+}
+
+async function deleteRoundFromCloud(id) {
+  const client = getSupabaseClient();
+  if (!client || !state.currentUser || !id || String(id).startsWith("round-")) {
+    return false;
+  }
+
+  try {
+    const { error } = await client.from("rounds").delete().eq("id", id).eq("user_id", state.currentUser.id);
+    if (error) {
+      throw error;
+    }
+    return true;
+  } catch (error) {
+    console.error("Supabase delete failed", error);
+    return false;
+  }
+}
+
+function mergeRounds(localRounds, cloudRounds) {
+  const merged = new Map();
+  [...cloudRounds, ...localRounds].forEach((round) => {
+    if (!round?.id || merged.has(round.id)) {
+      return;
+    }
+    merged.set(round.id, normalizeRound(round));
+  });
+  return Array.from(merged.values()).sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
+}
+
+async function refreshRoundsFromCloud() {
+  const cloudRounds = await loadRoundsFromCloud();
+  if (!cloudRounds.length) {
+    return;
+  }
+  state.rounds = mergeRounds(state.rounds, cloudRounds);
+  saveRounds();
+  renderHome();
+  if (screens.history && !screens.history.classList.contains("hidden")) {
+    renderHistoryScreen();
+  }
+}
+
+function setAuthMessage(message = "") {
+  elements.authMessage.textContent = message;
+}
+
+function updateAuthHeader() {
+  const email = state.currentUser?.email || "";
+  elements.authStatus.textContent = email;
+  elements.logoutButton.classList.toggle("hidden", !state.currentUser);
+  elements.homeShortcut.classList.toggle("hidden", !state.currentUser);
+}
+
+function loadUserLocalState() {
+  state.rounds = loadRounds().map(normalizeRound).filter(Boolean);
+  const draft = loadDraft();
+  state.currentRound = draft ? normalizeRound(draft) : null;
+  state.currentHoleIndex = state.currentRound ? getFirstIncompleteHoleIndex(state.currentRound) : 0;
+}
+
+async function showAuthenticatedApp(user, { showLoadedToast = false } = {}) {
+  state.currentUser = user;
+  updateAuthHeader();
+  loadUserLocalState();
+  renderHome();
+  showScreen("home");
+  const cloudRounds = await loadRoundsFromCloud();
+  if (cloudRounds.length) {
+    state.rounds = mergeRounds(state.rounds, cloudRounds);
+    saveRounds();
+    renderHome();
+    if (showLoadedToast) {
+      showToast(TEXT.cloudLoaded);
+    }
+  }
+}
+
+function showAuthScreen(message = TEXT.loginRequired) {
+  state.currentUser = null;
+  state.rounds = [];
+  state.currentRound = null;
+  updateAuthHeader();
+  setAuthMessage(message);
+  showScreen("auth");
+}
+
+async function loginWithEmail() {
+  const client = getSupabaseClient();
+  if (!client) {
+    setAuthMessage(TEXT.supabaseNotConfigured);
+    return;
+  }
+  const email = elements.authEmail.value.trim();
+  const password = elements.authPassword.value;
+  try {
+    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    if (error) {
+      throw error;
+    }
+    setAuthMessage("");
+    showToast(TEXT.loginSuccess);
+    if (state.currentUser?.id !== data.user?.id) {
+      await showAuthenticatedApp(data.user, { showLoadedToast: true });
+    }
+  } catch (error) {
+    console.error("Supabase login failed", error);
+    setAuthMessage(TEXT.authFailed);
+  }
+}
+
+async function signupWithEmail() {
+  const client = getSupabaseClient();
+  if (!client) {
+    setAuthMessage(TEXT.supabaseNotConfigured);
+    return;
+  }
+  const email = elements.authEmail.value.trim();
+  const password = elements.authPassword.value;
+  try {
+    const { data, error } = await client.auth.signUp({ email, password });
+    if (error) {
+      throw error;
+    }
+    if (data.user && data.session) {
+      showToast(TEXT.loginSuccess);
+      if (state.currentUser?.id !== data.user.id) {
+        await showAuthenticatedApp(data.user, { showLoadedToast: true });
+      }
+    } else {
+      setAuthMessage(TEXT.signupSuccess);
+    }
+  } catch (error) {
+    console.error("Supabase signup failed", error);
+    setAuthMessage(TEXT.authFailed);
+  }
+}
+
+async function logout() {
+  const client = getSupabaseClient();
+  if (client) {
+    const { error } = await client.auth.signOut();
+    if (error) {
+      console.error("Supabase logout failed", error);
+    }
+  }
+  showAuthScreen(TEXT.loginRequired);
+  showToast(TEXT.logoutSuccess);
 }
 
 function createEmptyHole(number) {
@@ -1043,7 +1359,7 @@ function calculateRoundStats(round) {
     totalPutts,
     averagePutts,
     obCount: countMiss("OB"),
-    waterCount: countMiss("豎"),
+    waterCount: countMiss("池"),
     bunkerCount: countMiss("バンカー"),
     threePuttCount: countMiss("3パット"),
     fairwayHits,
@@ -1632,12 +1948,17 @@ function saveReflectionToCurrentRound() {
   saveDraft();
 }
 
-function saveCurrentRoundToHistory() {
+async function saveCurrentRoundToHistory() {
+  if (!state.currentUser) {
+    showAuthScreen();
+    return;
+  }
   if (!state.currentRound) {
     return;
   }
   saveReflectionToCurrentRound();
   const next = cloneRound(state.currentRound);
+  const localId = next.id;
   const existingIndex = state.rounds.findIndex((round) => round.id === next.id);
   if (existingIndex >= 0) {
     state.rounds[existingIndex] = next;
@@ -1649,6 +1970,22 @@ function saveCurrentRoundToHistory() {
   state.currentRound = null;
   saveDraft();
   renderHome();
+
+  const cloudRound = await saveRoundToCloud(next);
+  if (cloudRound) {
+    const replaceIndex = state.rounds.findIndex((round) => round.id === localId || round.id === cloudRound.id);
+    if (replaceIndex >= 0) {
+      state.rounds[replaceIndex] = cloudRound;
+    } else {
+      state.rounds.unshift(cloudRound);
+    }
+    state.rounds = mergeRounds(state.rounds, []);
+    saveRounds();
+    renderHome();
+    showToast(TEXT.cloudSaved);
+  } else {
+    showToast(TEXT.deviceSaved);
+  }
 }
 
 function discardDraft() {
@@ -1800,19 +2137,40 @@ async function handleScorecardSave(scope, roundId) {
 }
 
 function bindEvents() {
+  elements.loginButton.addEventListener("click", loginWithEmail);
+  elements.signupButton.addEventListener("click", signupWithEmail);
+  elements.logoutButton.addEventListener("click", logout);
+  elements.authPassword.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      loginWithEmail();
+    }
+  });
+
   elements.homeShortcut.addEventListener("click", () => {
+    if (!state.currentUser) {
+      showAuthScreen();
+      return;
+    }
     renderHome();
     showScreen("home");
   });
 
   document.querySelectorAll("[data-action='go-home']").forEach((button) => {
     button.addEventListener("click", () => {
+      if (!state.currentUser) {
+        showAuthScreen();
+        return;
+      }
       renderHome();
       showScreen("home");
     });
   });
 
   elements.startRoundButton.addEventListener("click", () => {
+    if (!state.currentUser) {
+      showAuthScreen();
+      return;
+    }
     if (state.currentRound) {
       resumeDraftRound();
       return;
@@ -1822,6 +2180,10 @@ function bindEvents() {
   });
 
   elements.viewHistoryButton.addEventListener("click", () => {
+    if (!state.currentUser) {
+      showAuthScreen();
+      return;
+    }
     renderHistoryScreen();
     showScreen("history");
   });
@@ -1886,16 +2248,16 @@ function bindEvents() {
   elements.reflectionCaution.addEventListener("input", saveReflectionToCurrentRound);
   elements.reflectionPractice.addEventListener("input", saveReflectionToCurrentRound);
 
-  elements.recordRoundButton.addEventListener("click", () => {
-    saveCurrentRoundToHistory();
+  elements.recordRoundButton.addEventListener("click", async () => {
+    const savePromise = saveCurrentRoundToHistory();
     showScreen("home");
-    showToast(TEXT.roundRecorded);
+    await savePromise;
   });
 
-  elements.resultHomeButton.addEventListener("click", () => {
-    saveCurrentRoundToHistory();
+  elements.resultHomeButton.addEventListener("click", async () => {
+    const savePromise = saveCurrentRoundToHistory();
     showScreen("home");
-    showToast(TEXT.roundRecorded);
+    await savePromise;
   });
 
   elements.detailBackButton.addEventListener("click", () => {
@@ -1947,6 +2309,7 @@ function bindEvents() {
       }
       state.rounds = state.rounds.filter((round) => round.id !== deleteId);
       saveRounds();
+      await deleteRoundFromCloud(deleteId);
       renderHistoryScreen();
       renderHome();
     }
@@ -1963,6 +2326,15 @@ function bindEvents() {
       };
       round.updatedAt = new Date().toISOString();
       saveRounds();
+      const cloudRound = await saveRoundToCloud(round);
+      if (cloudRound) {
+        const index = state.rounds.findIndex((item) => item.id === round.id || item.id === cloudRound.id);
+        if (index >= 0) {
+          state.rounds[index] = cloudRound;
+          state.selectedRoundId = cloudRound.id;
+          saveRounds();
+        }
+      }
       renderDetailScreen();
       renderHistoryScreen();
       showToast(TEXT.reflectionSaved);
@@ -2000,12 +2372,32 @@ function bindEvents() {
   });
 }
 
-function initialize() {
+async function initialize() {
   bindEvents();
   prepareStartScreen();
-  renderHome();
-  if (state.currentRound) {
-    state.currentRound = normalizeRound(state.currentRound);
+  const client = initSupabase();
+  if (!client) {
+    showAuthScreen(TEXT.supabaseNotConfigured);
+    return;
+  }
+
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT") {
+      showAuthScreen(TEXT.loginRequired);
+    }
+    if (event === "SIGNED_IN" && session?.user && !state.currentUser) {
+      showAuthenticatedApp(session.user, { showLoadedToast: true });
+    }
+  });
+
+  const { data, error } = await client.auth.getSession();
+  if (error) {
+    console.error("Supabase session load failed", error);
+  }
+  if (data?.session?.user) {
+    await showAuthenticatedApp(data.session.user);
+  } else {
+    showAuthScreen(TEXT.loginRequired);
   }
 }
 

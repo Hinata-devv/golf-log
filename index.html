@@ -16,10 +16,35 @@
         <p class="eyebrow">Lifestyle Golf Journal</p>
         <h1 class="brand-title">Golf Log</h1>
       </div>
-      <button id="homeShortcut" class="ghost-button small">ホーム</button>
+      <div class="header-actions">
+        <span id="authStatus" class="auth-status"></span>
+        <button id="logoutButton" class="ghost-button small hidden">ログアウト</button>
+        <button id="homeShortcut" class="ghost-button small">ホーム</button>
+      </div>
     </header>
 
     <main class="app-main">
+      <section id="authScreen" class="screen">
+        <article class="card auth-card">
+          <p class="mini-label">ACCOUNT</p>
+          <h2>Golf Logにログイン</h2>
+          <p class="auth-copy">ラウンド記録を自分のアカウントに保存します。</p>
+          <label class="field">
+            <span>メールアドレス</span>
+            <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com">
+          </label>
+          <label class="field">
+            <span>パスワード</span>
+            <input id="authPassword" type="password" autocomplete="current-password" placeholder="6文字以上">
+          </label>
+          <div class="auth-actions">
+            <button id="loginButton" class="primary-button">ログイン</button>
+            <button id="signupButton" class="secondary-button">新規登録</button>
+          </div>
+          <p id="authMessage" class="auth-message"></p>
+        </article>
+      </section>
+
       <section id="homeScreen" class="screen active">
         <div id="resumeDraftCard" class="card hidden"></div>
 
@@ -379,6 +404,7 @@
     </div>
   </template>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="script.js"></script>
 </body>
 </html>
