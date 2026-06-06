@@ -535,7 +535,13 @@ async function signupWithEmail() {
   setAuthMessage(TEXT.signupLoading);
   state.authFlow = "signup";
   try {
-    const { data, error } = await client.auth.signUp({ email, password });
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: "https://hinata-devv.github.io/golf-log/"
+      }
+    });
     if (error) {
       throw error;
     }
