@@ -492,6 +492,7 @@ function showAuthScreen(message = TEXT.loginRequired) {
   state.rounds = [];
   state.currentRound = null;
   updateAuthHeader();
+  bindGoogleLoginButton();
   setAuthMessage(message);
   showScreen("auth");
 }
@@ -502,6 +503,7 @@ function isEmailNotConfirmedError(error) {
 }
 
 async function loginWithGoogle() {
+  console.log("google login clicked");
   const supabase = getSupabaseClient();
   if (!supabase) {
     setAuthMessage(TEXT.supabaseNotConfigured);
@@ -530,6 +532,16 @@ async function loginWithGoogle() {
   } finally {
     state.authFlow = null;
   }
+}
+
+function bindGoogleLoginButton() {
+  const button = document.getElementById("googleLoginButton");
+  if (!button) {
+    console.error("google login button not found");
+    return;
+  }
+  elements.googleLoginButton = button;
+  button.onclick = loginWithGoogle;
 }
 
 async function loginWithEmail() {
@@ -2219,7 +2231,7 @@ async function handleScorecardSave(scope, roundId) {
 }
 
 function bindEvents() {
-  elements.googleLoginButton.addEventListener("click", loginWithGoogle);
+  bindGoogleLoginButton();
   elements.loginButton.addEventListener("click", loginWithEmail);
   elements.signupButton.addEventListener("click", signupWithEmail);
   elements.logoutButton.addEventListener("click", logout);
