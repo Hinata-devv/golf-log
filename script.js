@@ -85,6 +85,7 @@ const TEXT = {
   cloudSaved: "クラウドに保存しました",
   deviceSaved: "端末に保存しました",
   loginRequired: "ログインしてください",
+  googleLoginLoading: "Googleログインへ移動します...",
   loginLoading: "ログインしています...",
   loginSuccess: "ログインしました",
   signupLoading: "確認メールを送信しています...",
@@ -94,6 +95,7 @@ const TEXT = {
   emailNotConfirmed: "メール認証後にログインしてください。",
   logoutSuccess: "ログアウトしました",
   authFailed: "認証に失敗しました",
+  googleLoginFailed: "Googleログインに失敗しました",
   cloudLoaded: "クラウドから読み込みました",
   supabaseNotConfigured: "Supabaseのanon keyを設定してください。"
 };
@@ -137,6 +139,7 @@ const elements = {
   authEmail: document.getElementById("authEmail"),
   authPassword: document.getElementById("authPassword"),
   authMessage: document.getElementById("authMessage"),
+  googleLoginButton: document.getElementById("googleLoginButton"),
   loginButton: document.getElementById("loginButton"),
   signupButton: document.getElementById("signupButton"),
   logoutButton: document.getElementById("logoutButton"),
@@ -496,6 +499,37 @@ function showAuthScreen(message = TEXT.loginRequired) {
 function isEmailNotConfirmedError(error) {
   const message = String(error?.message || "").toLowerCase();
   return error?.code === "email_not_confirmed" || message.includes("email not confirmed") || message.includes("not confirmed");
+}
+
+async function loginWithGoogle() {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    setAuthMessage(TEXT.supabaseNotConfigured);
+    showToast(TEXT.supabaseNotConfigured);
+    return;
+  }
+  setAuthMessage(TEXT.googleLoginLoading);
+  state.authFlow = "google";
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: "https://hinata-devv.github.io/golf-log/"
+      }
+    });
+    if (error) {
+      console.error("google login error:", error);
+      setAuthMessage(error.message || TEXT.googleLoginFailed);
+      showToast(error.message || TEXT.googleLoginFailed);
+    }
+  } catch (error) {
+    console.error("google login error:", error);
+    const message = error?.message || TEXT.googleLoginFailed;
+    setAuthMessage(message);
+    showToast(message);
+  } finally {
+    state.authFlow = null;
+  }
 }
 
 async function loginWithEmail() {
@@ -2185,6 +2219,7 @@ async function handleScorecardSave(scope, roundId) {
 }
 
 function bindEvents() {
+  elements.googleLoginButton.addEventListener("click", loginWithGoogle);
   elements.loginButton.addEventListener("click", loginWithEmail);
   elements.signupButton.addEventListener("click", signupWithEmail);
   elements.logoutButton.addEventListener("click", logout);

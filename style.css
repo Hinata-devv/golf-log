@@ -363,6 +363,51 @@ h3 {
   line-height: 1.6;
 }
 
+.google-login-button {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 15px 18px;
+  border: 1px solid rgba(31, 77, 58, 0.14);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--accent-strong);
+  box-shadow: var(--shadow-soft);
+  font-weight: 800;
+}
+
+.google-mark {
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  color: #1f4d3a;
+  font-family: Arial, sans-serif;
+  font-weight: 900;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+}
+
 .auth-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
