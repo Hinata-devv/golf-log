@@ -85,8 +85,11 @@ const TEXT = {
   cloudSaved: "クラウドに保存しました",
   deviceSaved: "端末に保存しました",
   loginRequired: "ログインしてください",
+  loginLoading: "ログインしています...",
   loginSuccess: "ログインしました",
+  signupLoading: "確認メールを送信しています...",
   signupSuccess: "確認メールを送信しました。メールを確認してください。",
+  emailNotConfirmed: "メール認証後にログインしてください。",
   logoutSuccess: "ログアウトしました",
   authFailed: "認証に失敗しました",
   cloudLoaded: "クラウドから読み込みました",
@@ -109,6 +112,7 @@ const state = {
   shouldAnimateHoleSlide: false,
   supabaseClient: null,
   supabaseReady: false,
+  authFlow: null,
   scorecardImageTools: {
     result: { roundId: null, mode: "default", photoDataUrl: "" },
     detail: { roundId: null, mode: "default", photoDataUrl: "" }
@@ -487,6 +491,11 @@ function showAuthScreen(message = TEXT.loginRequired) {
   showScreen("auth");
 }
 
+function isEmailNotConfirmedError(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return error?.code === "email_not_confirmed" || message.includes("email not confirmed") || message.includes("not confirmed");
+}
+
 async function loginWithEmail() {
   const client = getSupabaseClient();
   if (!client) {
@@ -495,19 +504,23 @@ async function loginWithEmail() {
   }
   const email = elements.authEmail.value.trim();
   const password = elements.authPassword.value;
+  setAuthMessage(TEXT.loginLoading);
+  state.authFlow = "login";
   try {
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) {
       throw error;
     }
-    setAuthMessage("");
+    setAuthMessage(TEXT.loginSuccess);
     showToast(TEXT.loginSuccess);
     if (state.currentUser?.id !== data.user?.id) {
       await showAuthenticatedApp(data.user, { showLoadedToast: true });
     }
   } catch (error) {
     console.error("Supabase login failed", error);
-    setAuthMessage(TEXT.authFailed);
+    setAuthMessage(isEmailNotConfirmedError(error) ? TEXT.emailNotConfirmed : TEXT.authFailed);
+  } finally {
+    state.authFlow = null;
   }
 }
 
@@ -519,22 +532,22 @@ async function signupWithEmail() {
   }
   const email = elements.authEmail.value.trim();
   const password = elements.authPassword.value;
+  setAuthMessage(TEXT.signupLoading);
+  state.authFlow = "signup";
   try {
     const { data, error } = await client.auth.signUp({ email, password });
     if (error) {
       throw error;
     }
-    if (data.user && data.session) {
-      showToast(TEXT.loginSuccess);
-      if (state.currentUser?.id !== data.user.id) {
-        await showAuthenticatedApp(data.user, { showLoadedToast: true });
-      }
-    } else {
-      setAuthMessage(TEXT.signupSuccess);
+    if (data.session) {
+      await client.auth.signOut();
     }
+    setAuthMessage(TEXT.signupSuccess);
   } catch (error) {
     console.error("Supabase signup failed", error);
     setAuthMessage(TEXT.authFailed);
+  } finally {
+    state.authFlow = null;
   }
 }
 
@@ -2383,9 +2396,11 @@ async function initialize() {
 
   client.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_OUT") {
-      showAuthScreen(TEXT.loginRequired);
+      if (state.authFlow !== "signup") {
+        showAuthScreen(TEXT.loginRequired);
+      }
     }
-    if (event === "SIGNED_IN" && session?.user && !state.currentUser) {
+    if (event === "SIGNED_IN" && session?.user && !state.currentUser && state.authFlow !== "signup") {
       showAuthenticatedApp(session.user, { showLoadedToast: true });
     }
   });
