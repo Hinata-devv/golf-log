@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1F4D3A">
+  <title>Golf Log</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand-lockup">
+        <p class="eyebrow">Lifestyle Golf Journal</p>
+        <h1 class="brand-title">Golf Log</h1>
+      </div>
+      <button id="homeShortcut" class="ghost-button small">ホーム</button>
+    </header>
+
+    <main class="app-main">
+      <section id="homeScreen" class="screen active">
+        <div id="resumeDraftCard" class="card hidden"></div>
+
+        <article class="hero-card card">
+          <div class="hero-illustration" aria-hidden="true">
+            <svg class="hero-scene" viewBox="0 0 720 520" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <linearGradient id="heroSky" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stop-color="#a9cfe3"/>
+                  <stop offset="58%" stop-color="#d9ebef"/>
+                  <stop offset="100%" stop-color="#f4f8f4"/>
+                </linearGradient>
+                <linearGradient id="fairwayMain" x1="0" x2="0.9" y1="0" y2="1">
+                  <stop offset="0%" stop-color="#d4e29f"/>
+                  <stop offset="48%" stop-color="#a9c77e"/>
+                  <stop offset="100%" stop-color="#4f755a"/>
+                </linearGradient>
+                <linearGradient id="greenTop" x1="0" x2="1" y1="0" y2="1">
+                  <stop offset="0%" stop-color="#91b986"/>
+                  <stop offset="100%" stop-color="#70996f"/>
+                </linearGradient>
+                <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#f7f1d7" stop-opacity="0.75"/>
+                  <stop offset="100%" stop-color="#f7f1d7" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect width="720" height="520" fill="url(#heroSky)"/>
+              <circle cx="586" cy="92" r="74" fill="url(#sunGlow)"/>
+              <path d="M0 266c18-24 46-42 69-26 17-24 37-37 57-23 17-23 43-37 62-22 18-19 38-31 57-19 14-18 33-31 51-19 15-18 37-25 55-15 17-18 39-26 58-15 18-16 38-22 56-11 18-15 41-20 58-10 18-12 37-11 56-3 20-14 42-12 61 1v95H0z" fill="#557b58" opacity="0.9"/>
+              <path d="M-20 326c90-20 176-15 258 9 43-33 92-54 149-60 73-8 136 11 197 43 46 24 87 34 136 31v191H-20z" fill="#c5d7ca"/>
+              <path d="M-20 374c104-26 194-22 273-1 44-29 84-47 124-55 66-14 131 1 204 44 44 26 82 40 139 44v134H-20z" fill="url(#fairwayMain)"/>
+              <path d="M404 314c24-20 54-30 90-31 42 0 79 16 104 40-12 21-33 36-61 43-39 10-78 7-114-5-19-7-35-22-47-45 9-1 18-2 28-2z" fill="url(#greenTop)"/>
+              <ellipse cx="489" cy="316" rx="10" ry="4.2" fill="#fbfcf3"/>
+              <path d="M496 307v-35" stroke="#385447" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M498 272c13 4 19 10 18 18-10 1-18-2-24-9z" fill="#d95a55"/>
+              <g transform="translate(284 406)">
+                <ellipse cx="0" cy="46" rx="15" ry="7" fill="#516e58" opacity="0.22"/>
+                <path d="M-7 20h14v34c0 8-3 14-7 18-4-4-7-10-7-18z" fill="#bcc5c2"/>
+                <circle cx="0" cy="0" r="17" fill="#fbfbf9"/>
+              </g>
+            </svg>
+          </div>
+          <div id="heroCopyCard" class="hero-copy-card">
+            <p class="hero-kicker">TODAY'S ROUND</p>
+            <h2 id="heroTitle" class="hero-title">今日の一打を残す</h2>
+            <p id="heroCopy" class="hero-copy">スコアも気づきも、あとで。</p>
+          </div>
+          <div class="hero-actions">
+            <button id="startRoundButton" class="primary-button large">新しいラウンドをはじめる</button>
+          </div>
+        </article>
+
+        <section class="section-block">
+          <div class="section-title-row">
+            <div>
+              <p class="mini-label">Latest</p>
+              <h2>直近のラウンド</h2>
+            </div>
+          </div>
+          <div id="recentRoundCard"></div>
+          <button id="viewHistoryButton" class="text-link-button">過去のラウンドを見る →</button>
+        </section>
+      </section>
+
+      <section id="startScreen" class="screen">
+        <div class="section-title-row">
+          <div>
+            <p class="mini-label">Round Setup</p>
+            <h2>ラウンドをはじめる</h2>
+          </div>
+          <button class="ghost-button" data-action="go-home">戻る</button>
+        </div>
+
+        <div class="card form-card">
+          <label class="field">
+            <span>日付</span>
+            <input id="roundDate" type="date">
+          </label>
+
+          <label class="field">
+            <span>ゴルフ場名</span>
+            <input id="courseName" type="text" placeholder="例：青葉カントリークラブ">
+          </label>
+
+          <label class="field">
+            <span>天気</span>
+            <select id="weather">
+              <option value="晴れ">晴れ</option>
+              <option value="曇り">曇り</option>
+              <option value="雨">雨</option>
+              <option value="強風">強風</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>メンバー名</span>
+            <input id="members" type="text" placeholder="例：山田さん、佐藤さん">
+          </label>
+
+          <div class="field">
+            <span>ラウンド形式</span>
+            <div id="roundTypeOptions" class="round-type-options" role="radiogroup" aria-label="ラウンド形式">
+              <button type="button" class="round-type-card active" data-round-type="full" role="radio" aria-checked="true">
+                <span>18H</span>
+                <strong>フル</strong>
+              </button>
+              <button type="button" class="round-type-card" data-round-type="half" role="radio" aria-checked="false">
+                <span>9H</span>
+                <strong>ハーフ</strong>
+              </button>
+            </div>
+          </div>
+
+          <button id="beginRoundButton" class="primary-button large">この内容ではじめる</button>
+        </div>
+      </section>
+
+      <section id="roundScreen" class="screen round-layout">
+        <div class="section-title-row">
+          <div>
+            <p class="mini-label">Round Mode</p>
+            <h2>スコア入力</h2>
+          </div>
+          <button id="finishRoundButton" class="ghost-button">記録をまとめる</button>
+        </div>
+
+        <article id="todayRoundCard" class="card today-round-card"></article>
+
+        <div class="mode-toggle">
+          <button id="liveModeButton" class="mode-button active">ラウンド中モード</button>
+          <button id="reviewModeButton" class="mode-button">あとで振り返りモード</button>
+        </div>
+
+        <div id="holeStatusRail" class="hole-status-rail"></div>
+
+        <article class="card hole-hero-card">
+          <p class="hole-overline" id="currentHoleOverline">HOLE 01</p>
+          <div class="hole-hero-row">
+            <div>
+              <p class="subtle">Par</p>
+              <div id="parQuickButtons" class="mini-choice-row"></div>
+            </div>
+            <div class="score-inline">
+              <p class="subtle">差分</p>
+              <p id="scoreDiffBadge" class="score-diff-badge">E</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="card score-input-card">
+          <div class="card-heading">
+            <div>
+              <p class="mini-label">Score</p>
+              <h3>スコア</h3>
+            </div>
+            <p id="scoreDisplay" class="score-display">4</p>
+          </div>
+          <div id="scoreQuickButtons" class="quick-grid score-grid"></div>
+          <div id="scoreAdjuster" class="adjuster hidden">
+            <p class="subtle">その他を選んだときは細かく調整できます。</p>
+            <div class="adjuster-controls">
+              <button id="scoreMinusButton" class="counter-button">−</button>
+              <span id="scoreAdjustValue" class="adjust-value">4</span>
+              <button id="scorePlusButton" class="counter-button">＋</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="card putt-input-card">
+          <div class="card-heading">
+            <div>
+              <p class="mini-label">Putts</p>
+              <h3>パット数</h3>
+            </div>
+            <p id="puttDisplay" class="putt-display">-</p>
+          </div>
+          <div id="puttQuickButtons" class="quick-grid putt-grid"></div>
+        </article>
+
+        <article class="card feeling-card">
+          <div class="card-heading">
+            <div>
+              <p class="mini-label">Round Feel</p>
+              <h3>このホールの感触</h3>
+            </div>
+          </div>
+          <div id="feelingOptions" class="pill-choice-row"></div>
+        </article>
+
+        <article class="card detail-toggle-card">
+          <button id="toggleMissButton" class="disclosure-button">
+            <span>気になったことを記録する</span>
+            <span id="missToggleLabel">開く</span>
+          </button>
+          <div id="missPanel" class="toggle-panel hidden">
+            <div id="missOptions" class="tag-grid"></div>
+          </div>
+        </article>
+
+        <article class="card detail-toggle-card">
+          <button id="toggleMemoButton" class="disclosure-button">
+            <span>メモを書く</span>
+            <span id="memoToggleLabel">開く</span>
+          </button>
+          <div id="memoPanel" class="toggle-panel hidden">
+            <label class="field">
+              <span class="visually-soft">ひとことメモ</span>
+              <textarea id="holeMemo" rows="4" placeholder="例：後半は落ち着いて打てた。アプローチの距離感がよかった。"></textarea>
+            </label>
+          </div>
+        </article>
+
+        <article id="reviewExtrasCard" class="card review-extras-card hidden">
+          <div class="card-heading">
+            <div>
+              <p class="mini-label">Review Mode</p>
+              <h3>あとから整えるメモ</h3>
+            </div>
+          </div>
+          <div class="review-grid">
+            <div class="field-group">
+              <span class="field-label">ティーショットの方向</span>
+              <div id="teeOptions" class="tag-grid soft"></div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">フェアウェイキープ</span>
+              <div id="fairwayOptions" class="pill-choice-row"></div>
+            </div>
+            <div class="field-group">
+              <span class="field-label">GIR</span>
+              <div id="girOptions" class="pill-choice-row"></div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section id="scorecardScreen" class="screen">
+        <div class="section-title-row">
+          <div>
+            <p class="mini-label">Scorecard</p>
+            <h2>スコアカード</h2>
+          </div>
+          <button id="backToRoundButton" class="ghost-button">入力に戻る</button>
+        </div>
+
+        <article class="card score-summary-card">
+          <div class="summary-line">
+            <div>
+              <p class="mini-label">Current Score</p>
+              <p id="scorecardTotal" class="summary-total">0</p>
+            </div>
+            <div class="summary-side">
+              <p class="subtle">入力済み</p>
+              <p id="scorecardProgress" class="summary-side-value">0 / 18</p>
+            </div>
+          </div>
+        </article>
+
+        <div id="scorecardList" class="scorecard-list"></div>
+      </section>
+
+      <section id="resultScreen" class="screen">
+        <div class="section-title-row">
+          <div>
+            <p class="mini-label">Round Dashboard</p>
+            <h2>ふり返り</h2>
+          </div>
+          <button id="resultBackButton" class="ghost-button">入力に戻る</button>
+        </div>
+
+        <article id="resultScorecard" class="card reflection-hero-card"></article>
+        <div id="resultScorecardTools"></div>
+
+        <div id="resultStats" class="stats-dashboard"></div>
+
+        <article class="card reflection-card">
+          <div class="card-heading">
+            <div>
+              <p class="mini-label">Reflection</p>
+              <h3>あとで残しておきたいこと</h3>
+            </div>
+          </div>
+          <div class="form-card reflection-form">
+            <label class="field">
+              <span>今日よかったこと</span>
+              <textarea id="reflectionGood" rows="3" placeholder="例：前半は落ち着いてプレーできた"></textarea>
+            </label>
+            <label class="field">
+              <span>次回意識すること</span>
+              <textarea id="reflectionCaution" rows="3" placeholder="例：ティーショットで力みすぎない"></textarea>
+            </label>
+            <label class="field">
+              <span>練習したいこと</span>
+              <textarea id="reflectionPractice" rows="3" placeholder="例：50ヤード前後のアプローチ"></textarea>
+            </label>
+          </div>
+          <div class="hero-actions compact-actions">
+            <button id="recordRoundButton" class="primary-button large">このラウンドを記録する</button>
+            <button id="resultHomeButton" class="secondary-button large">ホームへ戻る</button>
+          </div>
+        </article>
+      </section>
+
+      <section id="historyScreen" class="screen">
+        <div class="section-title-row">
+          <div>
+            <p class="mini-label">Archive</p>
+            <h2>過去のラウンド</h2>
+          </div>
+          <button class="ghost-button" data-action="go-home">戻る</button>
+        </div>
+        <div id="historyList" class="stack-list"></div>
+      </section>
+
+      <section id="detailScreen" class="screen">
+        <div class="section-title-row">
+          <div>
+            <p class="mini-label">Saved Round</p>
+            <h2>ラウンド詳細</h2>
+          </div>
+          <button id="detailBackButton" class="ghost-button">一覧へ戻る</button>
+        </div>
+        <div id="detailContent" class="detail-layout"></div>
+      </section>
+    </main>
+
+    <div id="bottomDock" class="bottom-dock hidden">
+      <div class="dock-nav">
+        <button id="dockInputButton" class="dock-tab active">入力</button>
+        <button id="dockScorecardButton" class="dock-tab">スコアカード</button>
+        <button id="dockResultButton" class="dock-tab">ふり返り</button>
+      </div>
+      <div id="dockActionRow" class="dock-action-row">
+        <button id="prevHoleButton" class="secondary-button dock-side-button">前へ</button>
+        <button id="nextHoleButton" class="primary-button dock-main-button">次へ</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <div id="confirmDialog" class="confirm-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="confirm-card">
+      <h3 id="confirmTitle">確認</h3>
+      <p id="confirmMessage">このまま進みますか？</p>
+      <div class="confirm-actions">
+        <button id="confirmCancelButton" class="secondary-button">キャンセル</button>
+        <button id="confirmOkButton" class="primary-button">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <template id="emptyStateTemplate">
+    <div class="card empty-card">
+      <p class="empty-title">まだ記録がありません</p>
+      <p class="empty-copy">最初のラウンドを残すと、ここにスコアやふり返りが並びます。</p>
+    </div>
+  </template>
+
+  <script src="script.js"></script>
+</body>
+</html>
