@@ -89,6 +89,8 @@ const TEXT = {
   loginSuccess: "ログインしました",
   signupLoading: "確認メールを送信しています...",
   signupSuccess: "確認メールを送信しました。メールを確認してください。",
+  signupErrorPrefix: "新規登録エラー：",
+  authInputRequired: "メールアドレスとパスワードを入力してください。",
   emailNotConfirmed: "メール認証後にログインしてください。",
   logoutSuccess: "ログアウトしました",
   authFailed: "認証に失敗しました",
@@ -497,45 +499,68 @@ function isEmailNotConfirmedError(error) {
 }
 
 async function loginWithEmail() {
-  const client = getSupabaseClient();
-  if (!client) {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
     setAuthMessage(TEXT.supabaseNotConfigured);
     return;
   }
   const email = elements.authEmail.value.trim();
   const password = elements.authPassword.value;
+  if (!email || !password) {
+    setAuthMessage(TEXT.authInputRequired);
+    showToast(TEXT.authInputRequired);
+    return;
+  }
   setAuthMessage(TEXT.loginLoading);
   state.authFlow = "login";
   try {
-    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
     if (error) {
-      throw error;
+      console.error("login error:", error);
+      const message = isEmailNotConfirmedError(error) ? TEXT.emailNotConfirmed : error.message;
+      setAuthMessage(message);
+      showToast(message);
+      return;
     }
+    console.log("login success:", data);
     setAuthMessage(TEXT.loginSuccess);
     showToast(TEXT.loginSuccess);
     if (state.currentUser?.id !== data.user?.id) {
       await showAuthenticatedApp(data.user, { showLoadedToast: true });
     }
   } catch (error) {
-    console.error("Supabase login failed", error);
-    setAuthMessage(isEmailNotConfirmedError(error) ? TEXT.emailNotConfirmed : TEXT.authFailed);
+    console.error("login error:", error);
+    const message = error?.message || TEXT.authFailed;
+    setAuthMessage(message);
+    showToast(message);
   } finally {
     state.authFlow = null;
   }
 }
 
 async function signupWithEmail() {
-  const client = getSupabaseClient();
-  if (!client) {
+  console.log("signUp clicked");
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    console.error("signUp error:", new Error(TEXT.supabaseNotConfigured));
     setAuthMessage(TEXT.supabaseNotConfigured);
+    showToast(TEXT.supabaseNotConfigured);
     return;
   }
   const email = elements.authEmail.value.trim();
   const password = elements.authPassword.value;
+  if (!email || !password) {
+    setAuthMessage(TEXT.authInputRequired);
+    showToast(TEXT.authInputRequired);
+    return;
+  }
   setAuthMessage(TEXT.signupLoading);
   state.authFlow = "signup";
   try {
-    const { data, error } = await client.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -543,15 +568,19 @@ async function signupWithEmail() {
       }
     });
     if (error) {
-      throw error;
+      console.error("signUp error:", error);
+      setAuthMessage(`${TEXT.signupErrorPrefix}${error.message}`);
+      showToast(error.message);
+      return;
     }
-    if (data.session) {
-      await client.auth.signOut();
-    }
+    console.log("signUp success:", data);
     setAuthMessage(TEXT.signupSuccess);
+    showToast(TEXT.signupSuccess);
   } catch (error) {
-    console.error("Supabase signup failed", error);
-    setAuthMessage(TEXT.authFailed);
+    console.error("signUp error:", error);
+    const message = error?.message || TEXT.authFailed;
+    setAuthMessage(`${TEXT.signupErrorPrefix}${message}`);
+    showToast(message);
   } finally {
     state.authFlow = null;
   }
